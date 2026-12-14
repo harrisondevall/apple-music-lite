@@ -1,0 +1,229 @@
+/* ===== Apple Music Lite: "vibe" theme =====
+   Glass panels over a blurred album-art background, album-colour gradients and glow.
+   --v1 / --v2 / --v3 are the album colours, set live by vibe.js. Press F5 in the app to reload.
+   Smoothness rules used here: only transform/opacity are animated (GPU compositor, full refresh
+   rate); shadows/glows never animate; no live blur on anything that moves. */
+
+:root { --v1: #7a5cff; --v2: #3a2a8a; --v3: #0c0a18; --glass: rgba(12, 12, 18, .38); --line: rgba(255, 255, 255, .07); }
+
+/* ---------- background stack (its own GPU layer, never repainted while you scroll) ---------- */
+html, body { background: #050507 !important; }
+.app-container, .scrollable-page, main, .content-container, .footer-wrapper, footer { background: transparent !important; }
+
+#vibe-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict;
+  will-change: transform; transform: translateZ(0);
+  background: radial-gradient(120% 90% at 20% 0%, var(--v2), var(--v3) 55%, #040406); }
+#vibe-art, #vibe-art2 { position: absolute; inset: 0; background-size: cover; background-position: center;
+  opacity: 0; transition: opacity 1.2s ease; will-change: opacity; }
+#vibe-art.on, #vibe-art2.on { opacity: 1; }
+html[data-vibe-bg="gradient"] #vibe-art, html[data-vibe-bg="gradient"] #vibe-art2,
+html[data-vibe-bg="black"] #vibe-art, html[data-vibe-bg="black"] #vibe-art2 { display: none; }
+html[data-vibe-bg="black"] #vibe-bg { background: #000; }
+#vibe-tint { position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,calc(var(--vibe-dim, .45) * .6)) 0%, rgba(0,0,0,var(--vibe-dim, .45)) 60%, rgba(0,0,0,calc(var(--vibe-dim, .45) + .2)) 100%); }
+
+/* stars: two pre-drawn layers fading in/out (compositor only) */
+#vibe-stars, #vibe-stars canvas { position: absolute; inset: 0; }
+#vibe-stars canvas { will-change: opacity; animation: vibe-twinkle 3.2s ease-in-out infinite alternate; }
+#vibe-stars canvas.sb { animation-duration: 4.4s; animation-delay: -2s; }
+@keyframes vibe-twinkle { from { opacity: .25; } to { opacity: .9; } }
+.vibe-shot { position: absolute; width: 150px; height: 1.6px; border-radius: 2px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.95)); will-change: transform, opacity; opacity: 0; }
+.app-container { position: relative; z-index: 1; }
+
+/* ---------- glass sidebar (sits over the static background: blur is cached) ---------- */
+.navigation { background: var(--glass) !important; backdrop-filter: blur(28px) saturate(150%) !important;
+  border-right: 1px solid var(--line) !important; }
+.navigation a:hover, .navigation [aria-current="page"] { text-shadow: 0 0 12px var(--v1); }
+.navigation [aria-current="page"], .navigation .navigation-item--selected {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--v1) 35%, transparent), transparent) !important; border-radius: 8px; }
+
+/* ---------- floating glass player ---------- */
+.player-bar .wrapper, .player-bar { background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+/* IMPORTANT: .chrome-player must NOT have backdrop-filter/filter/transform itself. Apple's Up Next
+   panel (position:fixed) lives inside it, and those properties would make it the panel's containing
+   block, pushing the queue off the bottom of the window. The glass blur is a pseudo-element instead. */
+.player-bar .chrome-player { isolation: isolate; backdrop-filter: none !important; filter: none !important; }
+.player-bar .chrome-player::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
+  backdrop-filter: blur(24px) saturate(190%) brightness(1.12); }
+.player-bar .chrome-player {
+  background: rgba(14, 14, 20, .45) !important;
+  border: 1px solid var(--line) !important; border-radius: 14px !important;
+  box-shadow: 0 8px 40px rgba(0,0,0,.45), 0 0 28px color-mix(in srgb, var(--v1) 35%, transparent) !important; }
+.player-lcd { background: rgba(255,255,255,.04) !important; border-radius: 10px !important; }
+.player-lcd input[type="range"] { accent-color: var(--v1); }
+
+/* ---------- album / playlist header: album-colour gradient (ref 3) ---------- */
+.container-detail-header-wrapper { position: relative; isolation: isolate; }
+.container-detail-header-wrapper::after { display: none !important; } /* Apple's black header backing */
+.container-detail-header-wrapper::before { content: ''; position: absolute; z-index: -1; left: -60px; right: -60px; top: -120px; bottom: -80px;
+  background: linear-gradient(180deg, var(--v1) 0%, color-mix(in srgb, var(--v1) 55%, var(--v2)) 40%, color-mix(in srgb, var(--v2) 60%, transparent) 75%, transparent 100%);
+  opacity: .9; }
+.container-detail-header .artwork__main img, .container-detail-header .artwork__main picture {
+  border-radius: 10px; box-shadow: 0 18px 50px rgba(0,0,0,.5), 0 0 60px color-mix(in srgb, var(--v1) 55%, transparent) !important; }
+.headings__title { text-shadow: 0 2px 24px rgba(0,0,0,.35), 0 0 30px color-mix(in srgb, var(--v1) 60%, transparent); font-weight: 800 !important; }
+.artwork__radiosity { display: none !important; } /* we draw our own glow */
+
+/* play / shuffle buttons: album colour; hover = scale only (compositor) */
+.primary-actions__button--play button, .primary-actions__button--shuffle button {
+  background: linear-gradient(135deg, var(--v1), color-mix(in srgb, var(--v1) 60%, var(--v2))) !important;
+  color: #fff !important; border: 0 !important; box-shadow: 0 0 22px color-mix(in srgb, var(--v1) 60%, transparent) !important;
+  transition: transform .14s cubic-bezier(.2,.8,.3,1) !important; will-change: transform; }
+.primary-actions__button--play button:hover, .primary-actions__button--shuffle button:hover { transform: scale(1.06); }
+.primary-actions__button--play button:active, .primary-actions__button--shuffle button:active { transform: scale(.97); }
+
+/* ---------- track list (transparent rows over the art) ---------- */
+.songs-list, .songs-list__header { background: transparent !important; }
+.songs-list-row { background: transparent !important; border-radius: 8px; transition: background-color .1s linear !important; }
+.songs-list-row:nth-child(even) { background-color: rgba(255,255,255,.025) !important; }
+.songs-list-row:hover { background-color: rgba(255,255,255,.09) !important;
+  box-shadow: inset 3px 0 0 var(--v1), inset 0 1px 0 rgba(255,255,255,.12) !important; }
+.songs-list-row--playing, .songs-list-row[aria-selected="true"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--v1) 30%, transparent), transparent 70%) !important; }
+
+/* ---------- cards / shelves: lift on hover (transform only; the glow shadow just appears) ---------- */
+.section--alternate { background: rgba(255,255,255,.03) !important; }
+[class*="lockup"] picture { border-radius: 10px; transition: transform .18s cubic-bezier(.2,.8,.3,1); will-change: transform; }
+[class*="lockup"]:hover picture { transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 26px color-mix(in srgb, var(--v1) 50%, transparent); }
+
+/* ---------- Play / Shuffle buttons (bottom of sidebar, replaces "Open in Music") ---------- */
+#vibe-transport { position: fixed; left: 14px; bottom: 16px; width: 232px; z-index: 50; display: flex; gap: 8px; }
+.vt-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 40px; border-radius: 999px;
+  font: 600 14px/1 -apple-system, "SF Pro Text", "Segoe UI", sans-serif; color: #fff; cursor: pointer; position: relative; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.18);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--v1) 60%, transparent), color-mix(in srgb, var(--v2) 40%, transparent));
+  backdrop-filter: blur(14px) saturate(190%) brightness(1.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -8px 18px color-mix(in srgb, var(--v1) 20%, transparent), 0 6px 20px rgba(0,0,0,.35), 0 0 20px color-mix(in srgb, var(--v1) 35%, transparent);
+  transition: transform .14s cubic-bezier(.2,.8,.3,1); will-change: transform; }
+.vt-btn::before { content: ''; position: absolute; inset: 1px 1px 50% 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,0)); }
+.vt-shuffle { background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); }
+.vt-btn:hover { transform: scale(1.04); }
+.vt-btn:active { transform: scale(.96); }
+/* per-playlist Play / Shuffle: show on hover (opacity only) */
+.navigation-item__playlist { position: relative; }
+.vp-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; opacity: 0; pointer-events: none; transition: opacity .12s linear; }
+.navigation-item__playlist:hover .vp-actions, .vp-actions:focus-within { opacity: 1; pointer-events: auto; }
+.vp-btn { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer; padding: 0;
+  border: 1px solid rgba(255,255,255,.22); background: linear-gradient(135deg, color-mix(in srgb, var(--v1) 65%, transparent), color-mix(in srgb, var(--v2) 45%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 8px rgba(0,0,0,.4); transition: transform .12s cubic-bezier(.2,.8,.3,1); }
+.vp-btn:hover { transform: scale(1.15); } .vp-btn:active { transform: scale(.92); }
+.vp-btn.busy { opacity: .6; } .vp-btn.err { outline: 2px solid #ff5470; }
+.navigation-item__playlist:hover .navigation-item__label { max-width: calc(100% - 64px); }
+.navigation__scrollable-container { padding-bottom: 124px !important; }
+
+/* ---------- playlist finder (above Play/Shuffle) ---------- */
+#vibe-finder { position: fixed; left: 14px; bottom: 64px; width: 232px; z-index: 51; }
+.vf-input { width: 100%; height: 36px; border-radius: 999px; padding: 0 14px; color: #fff; font: 500 13px/1 -apple-system, "Segoe UI", sans-serif; outline: none;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+.vf-input::placeholder { color: rgba(255,255,255,.5); }
+.vf-input:focus { border-color: color-mix(in srgb, var(--v1) 80%, white); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 3px color-mix(in srgb, var(--v1) 35%, transparent); }
+.vf-results { position: absolute; left: 0; right: 0; bottom: 44px; max-height: 340px; overflow-y: auto; border-radius: 16px; padding: 6px;
+  background: rgba(16,16,24,.78); backdrop-filter: blur(24px) saturate(180%); border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 12px 40px rgba(0,0,0,.5), 0 0 24px color-mix(in srgb, var(--v1) 30%, transparent); }
+.vf-results[hidden] { display: none; }
+.vf-h { font: 700 10px/1 -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); padding: 8px 8px 4px; }
+.vf-none { padding: 8px; color: rgba(255,255,255,.5); font-size: 12px; }
+.vf-row { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 10px; cursor: pointer; color: #fff; font: 500 13px/1.2 -apple-system, "Segoe UI", sans-serif; }
+.vf-row:hover { background: rgba(255,255,255,.12); }
+.vf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-act { display: flex; gap: 4px; opacity: 0; transition: opacity .1s linear; }
+.vf-row:hover .vf-act { opacity: 1; }
+.vf-act button { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer; padding: 0;
+  border: 1px solid rgba(255,255,255,.22); background: color-mix(in srgb, var(--v1) 55%, transparent); }
+.vf-act button.busy { opacity: .5; } .vf-act button.err { outline: 2px solid #ff5470; }
+
+/* ---------- queue box: drag songs in ---------- */
+#vibe-qbox { position: fixed; right: 18px; bottom: 82px; width: 300px; z-index: 60; display: flex; flex-direction: column-reverse; }
+.qb-tab { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; cursor: pointer; color: #fff;
+  font: 600 13px/1 -apple-system, "Segoe UI", sans-serif; border: 1px solid rgba(255,255,255,.2);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--v1) 55%, transparent), color-mix(in srgb, var(--v2) 40%, transparent));
+  backdrop-filter: blur(14px) saturate(190%); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px rgba(0,0,0,.4);
+  transition: transform .14s cubic-bezier(.2,.8,.3,1); }
+.qb-tab:hover { transform: scale(1.05); }
+.qb-count { min-width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.22); font-size: 11px; }
+.qb-panel { display: none; margin-bottom: 8px; border-radius: 18px; padding: 8px; min-height: 120px;
+  background: rgba(16,16,24,.8); backdrop-filter: blur(24px) saturate(180%); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 14px 44px rgba(0,0,0,.55), 0 0 26px color-mix(in srgb, var(--v1) 30%, transparent); }
+#vibe-qbox.open .qb-panel { display: block; }
+#vibe-qbox.open .qb-tab { margin-bottom: 0; }
+#vibe-qbox.dragging .qb-panel { border: 2px dashed color-mix(in srgb, var(--v1) 80%, white); }
+#vibe-qbox.over .qb-panel { background: color-mix(in srgb, var(--v1) 28%, rgba(16,16,24,.85)); }
+.qb-list { max-height: 260px; overflow-y: auto; }
+.qb-empty { padding: 34px 0; text-align: center; color: rgba(255,255,255,.45); font: 500 13px/1 -apple-system, sans-serif; }
+.qb-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; color: #fff; font: 500 13px/1.2 -apple-system, "Segoe UI", sans-serif; }
+.qb-item:hover { background: rgba(255,255,255,.1); }
+.qb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qb-t small { display: block; color: rgba(255,255,255,.5); font-size: 11px; }
+.qb-x { width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; line-height: 1; opacity: 0; }
+.qb-item:hover .qb-x { opacity: 1; }
+.qb-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 2px 2px; }
+.qb-foot button { flex: 1 1 auto; height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer; color: #fff; font: 600 12px/1 -apple-system, sans-serif;
+  border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.1); }
+.qb-foot button[data-a="play"] { background: color-mix(in srgb, var(--v1) 60%, transparent); }
+.qb-foot button:hover { background: rgba(255,255,255,.2); } .qb-foot button.ok { outline: 2px solid #5be37d; } .qb-foot button.err { outline: 2px solid #ff5470; } /* keep the list clear of the buttons */
+.vt-btn.busy { opacity: .7; }
+.vt-btn.err { outline: 2px solid #ff5470; }
+.vt-btn svg { flex: none; }
+
+/* ---------- small touches ---------- */
+a:hover { text-shadow: 0 0 10px color-mix(in srgb, var(--v1) 70%, transparent); }
+::selection { background: var(--v1); color: #fff; }
+::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--v1) 45%, rgba(255,255,255,.15)); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+.upsell-banner, .banner-container { display: none !important; }
+.navigation__native-cta { display: none !important; } /* "Open in Music" button */
+.scrollable-page { will-change: scroll-position; }
+
+/* ===================== LIQUID GLASS =====================
+   Bright specular rim + inner glow tinted by the album colour + GPU blur.
+   The true lens refraction (SVG) is applied per CONFIG.refraction: 'player' (default), 'all', 'off'. */
+html[data-liquid] {
+  --lg-tint: rgba(255, 255, 255, .06);
+  --lg-rim: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.12),
+            inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.10);
+  --lg-glow: inset 0 0 18px rgba(255,255,255,.07), inset 0 -10px 24px color-mix(in srgb, var(--v1) 18%, transparent);
+}
+html[data-liquid] .primary-actions__button--play button,
+html[data-liquid] .primary-actions__button--shuffle button,
+html[data-liquid] .navigation [aria-current="page"],
+html[data-liquid] .navigation .navigation-item--selected,
+html[data-liquid] .secondary-actions button,
+html[data-liquid] .cloud-buttons--with-platter,
+html[data-liquid] .search-input-wrapper, html[data-liquid] input[type="search"] {
+  position: relative;
+  background: var(--lg-tint) !important;
+  backdrop-filter: blur(14px) saturate(190%) brightness(1.12) !important;
+  box-shadow: var(--lg-rim), var(--lg-glow), 0 10px 30px rgba(0,0,0,.35) !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
+}
+/* the big floating player: thicker glass + coloured underglow */
+html[data-liquid] .player-bar .chrome-player {
+  border-radius: 22px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03)) !important;
+  box-shadow: var(--lg-rim), var(--lg-glow), 0 12px 40px rgba(0,0,0,.45),
+              0 0 36px color-mix(in srgb, var(--v1) 40%, transparent) !important;
+}
+/* real lens refraction */
+html[data-liquid][data-refract="player"] .player-bar .chrome-player::after,
+html[data-liquid][data-refract="all"] .player-bar .chrome-player::after,
+html[data-liquid][data-refract="all"] .primary-actions__button--play button,
+html[data-liquid][data-refract="all"] .primary-actions__button--shuffle button,
+html[data-liquid][data-refract="all"] .secondary-actions button {
+  backdrop-filter: url(#lg-refract) blur(3px) saturate(180%) brightness(1.12) !important;
+}
+/* specular sheen across the top half of glass pieces */
+html[data-liquid] .player-bar .chrome-player::before,
+html[data-liquid] .primary-actions__button--play button::before,
+html[data-liquid] .primary-actions__button--shuffle button::before {
+  content: ''; position: absolute; inset: 1px 1px 50% 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0));
+}
+/* buttons: glass tinted with the album colour instead of a flat fill */
+html[data-liquid] .primary-actions__button--play button,
+html[data-liquid] .primary-actions__button--shuffle button {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--v1) 55%, transparent), color-mix(in srgb, var(--v2) 35%, transparent)) !important;
+  border-radius: 999px !important; overflow: hidden;
+}

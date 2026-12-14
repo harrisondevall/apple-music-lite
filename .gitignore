@@ -1,0 +1,15 @@
+# build output
+bin/
+obj/
+app/
+
+# your Apple Music login session, cookies and cache live in app/data - NEVER upload these
+data/
+**/data/
+*.user
+.vs/
+
+# personal screenshots / release output
+preview.png
+dist/
+release-build/
